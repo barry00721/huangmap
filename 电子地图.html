@@ -1,0 +1,334 @@
+<!doctype html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>西南林业大学校园校内游 - 简洁版</title>
+    <style type="text/css">
+        html, body, #container {
+            width: 100%;
+            height: 100%;
+            margin: 0;
+            padding: 0;
+            font-family: "Microsoft Yahei", sans-serif;
+        }
+        /* 彩色化控制按钮组 */
+        #control-group {
+            position: fixed;
+            top: 20px;
+            left: 20px;
+            z-index: 100;
+            display: flex;
+            gap: 15px;
+            background: rgba(255,255,255,0.95);
+            padding: 12px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        .map-btn {
+            padding: 10px 22px;
+            border: none;
+            border-radius: 8px;
+            color: white;
+            font-size: 15px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            font-weight: 500;
+        }
+        #playBtn {
+            background: linear-gradient(135deg, #4cd964, #28a745);
+        }
+        #stopBtn {
+            background: linear-gradient(135deg, #ff6b6b, #dc3545);
+        }
+        #resetBtn {
+            background: linear-gradient(135deg, #5ac8fa, #007bff);
+        }
+        .map-btn:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 4px 8px rgba(0,0,0,0.15);
+        }
+        .map-btn:active {
+            transform: translateY(0);
+        }
+        /* 彩色化路线信息面板 */
+        #route-panel {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            width: 300px;
+            max-height: 85%;
+            overflow-y: auto;
+            background: linear-gradient(180deg, #f8f9fa, #e8f4f8);
+            border-radius: 12px;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.1);
+            padding: 20px;
+            font-size: 15px;
+            line-height: 1.8;
+            border: 2px solid #e3f2fd;
+        }
+        #route-panel .panel-header {
+            font-weight: 700;
+            color: #2c5282;
+            margin-bottom: 15px;
+            padding-bottom: 12px;
+            border-bottom: 2px solid #bbdefb;
+            font-size: 18px;
+            text-align: center;
+        }
+        .route-item {
+            margin: 10px 0;
+            padding: 8px;
+            border-radius: 6px;
+            background: white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.05);
+        }
+        .route-item:nth-child(3) {
+            border-left: 4px solid #4299e1;
+        }
+        .route-item:nth-child(4) {
+            border-left: 4px solid #9f7aea;
+        }
+        .route-item:nth-child(5) {
+            border-left: 4px solid #38b2ac;
+        }
+        .route-item:nth-child(6) {
+            border-left: 4px solid #ed8936;
+        }
+        .route-summary {
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 8px;
+            background: linear-gradient(135deg, #e3f2fd, #bbdefb);
+            color: #2c5282;
+            font-weight: 600;
+            text-align: center;
+        }
+        /* 自定义滚动条 */
+        #route-panel::-webkit-scrollbar {
+            width: 8px;
+        }
+        #route-panel::-webkit-scrollbar-thumb {
+            background: #4299e1;
+            border-radius: 4px;
+        }
+    </style>
+    <!-- 高德地图2.0 -->
+    <script type="text/javascript">
+        window._AMapSecurityConfig = {
+            securityJsCode: "d8b7dc5bf32d5d8c823eda74258476dc",
+        };
+    </script>
+    <script src="https://webapi.amap.com/maps?v=2.0&key=87fe98a6c63e76ee1770ce4f0cc65aa0" defer></script>
+</head>
+<body>
+    <div id="container"></div>
+    <div id="control-group">
+        <button id="playBtn" class="map-btn">▶ 开始导航</button>
+        <button id="stopBtn" class="map-btn">■ 停止导航</button>
+        <button id="resetBtn" class="map-btn">↺ 重置路线</button>
+    </div>
+    <div id="route-panel">
+        <div class="panel-header">🎨 西南林业大学校园导航</div>
+        <div>📍 起点：一号门 | 终点：标本馆（精准定位）</div>
+        <div class="route-item">1️⃣ 一号门 → 智华楼（约120米）</div>
+        <div class="route-item">2️⃣ 智华楼 → 南图书馆（约90米）</div>
+        <div class="route-item">3️⃣ 南图书馆 → 北图书馆（约210米）</div>
+        <div class="route-item">4️⃣ 北图书馆 → 标本馆（约75米）</div>
+        <div class="route-summary">
+            📏 总距离：约495米 | ⏱️ 预计步行6分钟 | 🚶 步行导航模式
+        </div>
+    </div>
+
+    <script type="text/javascript">
+        // 等待地图加载完成
+        document.addEventListener('DOMContentLoaded', function() {
+            // 1. 恢复一号门到标本馆的精准坐标
+            const point1 = [102.752469, 25.057810];  // 一号门
+            const point2 = [102.755204, 25.057276];  // 智华楼
+            const point3 = [102.757322, 25.057058];  // 南图书馆
+            const point4 = [102.757983, 25.061466];  // 北图书馆
+            const point5 = [102.758156, 25.061987];  // 标本馆
+
+            // 2. 距离计算函数（保留海拔修正）
+            function calculateAccurateDistance(lon1, lat1, lon2, lat2) {
+                const R = 6371000; // 地球半径(米)
+                const radLat1 = lat1 * Math.PI / 180;
+                const radLon1 = lon1 * Math.PI / 180;
+                const radLat2 = lat2 * Math.PI / 180;
+                const radLon2 = lon2 * Math.PI / 180;
+                
+                const dLat = radLat2 - radLat1;
+                const dLon = radLon2 - radLon1;
+                
+                const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                          Math.cos(radLat1) * Math.cos(radLat2) *
+                          Math.sin(dLon/2) * Math.sin(dLon/2);
+                const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+                let distance = R * c;
+                
+                // 校园海拔修正（西南林大平均海拔约1900米）
+                distance = distance * (6371000 + 1900) / 6371000;
+                return Math.round(distance);
+            }
+
+            // 3. 恢复一号门到标本馆的详细路线轨迹点
+            const navigationPath = [
+                [102.752469, 25.057810], [102.752700, 25.057746], [102.752843, 25.057522],
+                [102.752975, 25.057466], [102.754504, 25.057191], [102.754557, 25.056965],
+                [102.755585, 25.056838], [102.756891, 25.056647], [102.757322, 25.057058],
+                [102.757658, 25.058121], [102.757823, 25.059543], [102.757912, 25.060987],
+                [102.757983, 25.061466], [102.758028, 25.061589], [102.758087, 25.061754],
+                [102.758121, 25.061876], [102.758156, 25.061987] // 标本馆终点
+            ];
+
+            // 4. 初始化2D平面地图（取消3D效果）
+            const map = new AMap.Map("container", {
+                zoom: 18,
+                center: [102.755810, 25.059898], // 校园几何中心
+                viewMode: "2D", // 恢复2D平面视图
+                resizeEnable: true,
+                showLabel: true,
+                showRoad: true,
+                // 简洁地图样式
+                mapStyle: "amap://styles/normal", // 标准简洁样式
+                features: ['bg', 'road', 'building', 'point']
+            });
+
+            // 5. 使用原生矢量标记（移除所有图片）
+            const keyPoints = [point1, point2, point3, point4, point5];
+            const pointLabels = ["一号门", "智华楼", "南图书馆", "北图书馆", "标本馆"];
+            // 标记点颜色配置（原生颜色）
+            const markerColors = [
+                "#00FF00",  // 起点绿色
+                "#0000FF",  // 智华楼蓝色
+                "#800080",  // 南图书馆紫色
+                "#00FFFF",  // 北图书馆青色
+                "#FF0000"   // 标本馆红色
+            ];
+            
+            keyPoints.forEach((pos, index) => {
+                // 使用高德原生CircleMarker（圆形标记，无图片）
+                const marker = new AMap.CircleMarker({
+                    map: map,
+                    center: pos,
+                    radius: 8, // 标记大小
+                    strokeColor: "#FFFFFF", // 边框白色
+                    strokeWeight: 2, // 边框宽度
+                    fillColor: markerColors[index], // 填充色
+                    fillOpacity: 0.8, // 透明度
+                    zIndex: 8
+                });
+
+                // 为标记添加文本标签
+                const textMarker = new AMap.Text({
+                    text: pointLabels[index],
+                    position: pos,
+                    offset: new AMap.Pixel(15, 0), // 文本偏移
+                    style: {
+                        fontSize: "12px",
+                        color: "#333333",
+                        backgroundColor: "rgba(255,255,255,0.8)",
+                        padding: "2px 5px",
+                        borderRadius: "3px"
+                    }
+                });
+                textMarker.setMap(map);
+
+                // 彩色信息窗口
+                const infoWindow = new AMap.InfoWindow({
+                    content: `<div style="padding:10px;font-size:14px;border-radius:6px;">
+                                <strong style="color:#2c5282;">${pointLabels[index]}</strong><br>
+                                <span style="color:#4a5568;">坐标：${pos[0].toFixed(6)}, ${pos[1].toFixed(6)}</span>
+                              </div>`,
+                    offset: new AMap.Pixel(0, -20),
+                    closeWhenClickMap: true
+                });
+
+                marker.on('click', () => {
+                    infoWindow.open(map, pos);
+                });
+            });
+
+            // 6. 绘制彩色路线
+            const routeLine = new AMap.Polyline({
+                map: map,
+                path: navigationPath,
+                strokeColor: "#4299e1",
+                strokeWeight: 8,
+                strokeOpacity: 0.9,
+                strokeStyle: "solid",
+                showDir: true,
+                zIndex: 5
+            });
+
+            // 7. 导航标记（使用原生圆形标记，无图片）
+            const navMarker = new AMap.CircleMarker({
+                map: map,
+                center: point1,
+                radius: 10, // 导航标记大小
+                strokeColor: "#FFFFFF",
+                strokeWeight: 3,
+                fillColor: "#FF9900", // 橙色导航标记
+                fillOpacity: 0.9,
+                zIndex: 10
+            });
+
+            // 8. 导航控制逻辑
+            let navTimer = null;
+            let currentStep = 0;
+            const navSpeed = 70; // 导航速度
+            let isNavigating = false;
+
+            // 开始导航
+            function startNavigation() {
+                if (isNavigating) return;
+                isNavigating = true;
+                
+                if (navTimer) clearInterval(navTimer);
+                
+                navTimer = setInterval(() => {
+                    if (currentStep < navigationPath.length) {
+                        navMarker.setCenter(navigationPath[currentStep]);
+                        map.setCenter(navigationPath[currentStep]);
+                        currentStep++;
+                    } else {
+                        stopNavigation();
+                        alert("✅ 导航完成！已到达标本馆");
+                    }
+                }, navSpeed);
+            }
+
+            // 停止导航
+            function stopNavigation() {
+                if (navTimer) {
+                    clearInterval(navTimer);
+                    navTimer = null;
+                }
+                isNavigating = false;
+            }
+
+            // 重置导航
+            function resetNavigation() {
+                stopNavigation();
+                currentStep = 0;
+                navMarker.setCenter(point1);
+                map.setCenter([102.755810, 25.059898]);
+            }
+
+            // 9. 绑定按钮事件
+            document.getElementById('playBtn').addEventListener('click', startNavigation);
+            document.getElementById('stopBtn').addEventListener('click', stopNavigation);
+            document.getElementById('resetBtn').addEventListener('click', resetNavigation);
+
+            // 10. 地图视野适配
+            map.setFitView([routeLine], false, [150, 150, 150, 150]);
+            
+            // 地图加载完成提示
+            map.on('complete', () => {
+                console.log("🗺️ 西南林业大学简洁校园地图加载完成");
+            });
+        });
+    </script>
+</body>
+</html>
